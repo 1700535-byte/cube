@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>𐎿 NeonType // Cybernetic WPM Matrix Matrix 𐎿</title>
+    <style>
+        :root {
+            --bg-base: #030106;
+            --panel-bg: rgba(10, 6, 18, 0.93);
+            --panel-border: rgba(157, 78, 221, 0.25);
+            --neon-magenta: #ff0055;
+            --neon-purple: #b700ff;
+            --neon-cyan: #00f5d4;
+            --text-light: #f1ebf7;
+            --text-mute: #544366;
+            --char-pending: #433552;
+            --char-correct: #00f5d4;
+            --char-wrong: #ff0055;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-light);
+            font-family: 'Courier New', Courier, monospace;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* Ambient Background Grid Effect */
+        .grid-matrix-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(183, 0, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(183, 0, 255, 0.03) 1px, transparent 1px);
+            background-size: 30px 30px;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Main Workspace Framework Container */
+        .matrix-container {
+            position: relative;
+            width: 90vw;
+            max-width: 1100px;
+            height: 85vh;
+            max-height: 750px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 14px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(183, 0, 255, 0.1);
+            z-index: 10;
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            overflow: hidden;
+            backdrop-filter: blur(15px);
+        }
+
+        /* MODULE 1: HEADER & TELEMETRY STRIP */
+        .matrix-header {
+            padding: 20px;
+            border-bottom: 1px dashed var(--panel-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(5, 3, 10, 0.5);
+        }
+        .matrix-title h1 {
+            font-size: 1.1rem;
+            color: var(--neon-purple);
+            text-shadow: 0 0 10px rgba(183, 0, 255, 0.6);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .matrix-title p {
+            font-size: 0.65rem;
+            color: var(--text-mute);
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+        .telemetry-rack {
+            display: flex;
+            gap: 25px;
+        }
+        .telemetry-node {
+            text-align: right;
+        }
+        .telemetry-label {
+            font-size: 0.6rem;
+            color: var(--text-mute);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .telemetry-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--text-light);
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+        }
+        .telemetry-value.cyan { color: var(--neon-cyan); text-shadow: 0 0 10px rgba(0, 245, 212, 0.4); }
+        .telemetry-value.magenta { color: var(--neon-magenta); text-shadow: 0 0 10px rgba(255, 0, 85, 0.4); }
+
+        /* MODULE 2: CENTRAL INTERACTIVE TERMINAL CORE */
+        .matrix-core {
+            position: relative;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            outline: none;
+        }
+        
+        /* Text Processing Terminal Frame */
+        .typing-viewport {
+            width: 100%;
+            max-height: 160px;
+            overflow: hidden;
+            position: relative;
+            line-height: 2.2rem;
+            font-size: 1.45rem;
+            font-weight: 500;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+        }
+
+        .text-scroll-container {
+            position: relative;
+            top: 0px;
+            transition: top 0.25s cubic-bezier(0.1, 0.8, 0.2, 1);
+        }
+
+        .word-token {
+            display: inline-block;
+            margin-right: 12px;
+            white-space: nowrap;
+        }
+
+        char-node {
+            position: relative;
+            color: var(--char-pending);
+            transition: all 0.1s ease;
+        }
+        char-node.current {
+            color: var(--text-light);
+            background: rgba(183, 0, 255, 0.2);
+            border-bottom: 2px solid var(--neon-purple);
+            box-shadow: 0 0 10px rgba(183, 0, 255, 0.4);
+        }
+        char-node.correct {
+            color: var(--char-correct);
+            text-shadow: 0 0 8px rgba(0, 245, 212, 0.5);
+        }
+        char-node.wrong {
+            color: var(--char-wrong);
+            background: rgba(255, 0, 85, 0.15);
+            text-shadow: 0 0 8px rgba(255, 0, 85, 0.6);
+        }
+
+        /* Hidden Master Input Interceptor */
+        #hidden-effector-input {
+            position: absolute;
+            top: -5000px;
+            left: -5000px;
+            opacity: 0;
+        }
+
+        /* Blur Overlay Interceptor Panel */
+        .terminal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(5, 3, 10, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+        .terminal-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .prompt-glow-text {
+            color: var(--neon-cyan);
+            font-size: 1.1rem;
+            text-shadow: 0 0 10px rgba(0, 245, 212, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            animation: textPulse 2s infinite ease-in-out;
+        }
+
+        /* MODULE 3: FOOTER ANALYTICAL GRAPH & FACTORY */
+        .matrix-footer {
+            border-top: 1px solid var(--panel-border);
+            background: rgba(4, 2, 7, 0.7);
+            padding: 15px 20px;
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 20px;
+            align-items: center;
+        }
+        
+        .canvas-graph-container {
+            width: 100%;
+            height: 90px;
+            border: 1px solid rgba(157, 78, 221, 0.1);
+            border-radius: 6px;
+            background: #06040a;
+            position: relative;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        .factory-dock {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        /* Interactive Input Control Frameworks */
+        textarea.matrix-injector-input {
+            width: 100%;
+            height: 52px;
+            background: #090611;
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: var(--text-light);
+            font-family: inherit;
+            font-size: 0.72rem;
+            resize: none;
+            outline: none;
+        }
+        textarea.matrix-injector-input:focus {
+            border-color: var(--neon-purple);
+            box-shadow: 0 0 10px rgba(183, 0, 255, 0.2);
+        }
+        
+        .btn-action-pack {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 6px;
+        }
+        
+        .matrix-btn {
+            background: transparent;
+            border: 1px solid var(--neon-purple);
+            border-radius: 5px;
+            color: var(--neon-purple);
+            font-family: inherit;
+            font-size: 0.72rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            padding: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        .matrix-btn:hover {
+            background: rgba(183, 0, 255, 0.1);
+            box-shadow: 0 0 10px rgba(183, 0, 255, 0.3);
+        }
+        .matrix-btn.cyan {
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+        }
+        .matrix-btn.cyan:hover {
+            background: rgba(0, 245, 212, 0.1);
+            box-shadow: 0 0 10px rgba(0, 245, 212, 0.3);
+        }
+
+        /* SYSTEM CORE KEYFRAME ANIMATIONS */
+        @keyframes textPulse {
+            0%, 100% { opacity: 0.4; text-shadow: 0 0 4px rgba(0, 245, 212, 0.2); }
+            50% { opacity: 1; text-shadow: 0 0 12px rgba(0, 245, 212, 0.7); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="grid-matrix-bg"></div>
+
+    <div class="matrix-container">
+        
+        <!-- MODULE 1: TOP PANEL CORE STRIP TELEMETRY -->
+        <header class="matrix-header">
+            <div class="matrix-title">
+                <h1>NeonType // OS_V2.6</h1>
+                <p>High-Fidelity Real-Time WPM Processor</p>
+            </div>
+            <div class="telemetry-rack">
+                <div class="telemetry-node">
+                    <div class="telemetry-label">Net Speed</div>
+                    <div class="telemetry-value cyan" id="telemetry-wpm">000<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">WPM</span></div>
+                </div>
+                <div class="telemetry-node">
+                    <div class="telemetry-label">Error Vector</div>
+                    <div class="telemetry-value magenta" id="telemetry-errors">000<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">ERR</span></div>
+                </div>
+                <div class="telemetry-node">
+                    <div class="telemetry-label">Fidelity</div>
+                    <div class="telemetry-value" id="telemetry-accuracy">100<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">%</span></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- MODULE 2: CENTRAL INTERACTIVE OPERATOR BOX -->
+        <main class="matrix-core" id="matrix-trigger-zone">
+            
+            <!-- Blur Overlay Screen Shield -->
+            <div class="terminal-overlay" id="blur-shield">
+                <div class="prompt-glow-text">CONSTRUCT MATRIX ENGAGED</div>
+                <div style="font-size: 0.7rem; color: var(--text-mute); text-transform: uppercase; letter-spacing: 1px;">Click anywhere within this console panel to initialize text tracking buffer</div>
+            </div>
+
+            <!-- Dynamic Character Viewport Grid -->
+            <div class="typing-viewport">
+                <div class="text-scroll-container" id="character-matrix-viewport">
+                    <!-- Text token streams dynamically injected here -->
+                </div>
+            </div>
+
+            <!-- Focus Input Interceptor Element Node -->
+            <input type="text" id="hidden-effector-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+
+        </main>
+
+        <!-- MODULE 3: FOOTER TELEMETRY GRAPHING MATRIX & FACTORY DOCK -->
+        <footer class="matrix-footer">
+            
+            <!-- Analytical Canvas Timeline Streamer -->
+            <div class="canvas-graph-container">
+                <canvas id="telemetryGraph"></canvas>
+            </div>
+
+            <!-- Text Injector Interface Layout Pack -->
+            <div class="factory-dock">
+                <textarea class="matrix-injector-input" id="injector-raw-text" placeholder="PASTE CUSTOM DATA MATRIX MATRIX CODES HERE (SONG LYRICS, DIALOGUE, QUOTES)..."></textarea>
+                <div class="btn-action-pack">
+                    <button class="matrix-btn cyan" onclick="systemEngineState.injectCustomStringMatrix()">Load Custom Array</button>
+                    <button class="matrix-btn" onclick="systemEngineState.reinitializeMetricsState()">Reset</button>
+                </div>
+            </div>
+
+        </footer>
+
+    </div>
+
+    <script>
+        // Default System Text Array Matrix Configuration Array
+        const baselineDataMatrix = [
+            "Just a small town girl, living in a lonely world. She took the midnight train going anywhere. Just a city boy, born and raised in south Detroit. He took the midnight train going anywhere.",
+            "Is this the real life? Is this just fantasy? Caught in a landslide, no escape from reality. Open your eyes, look up to the skies and see, I am just a poor boy, I need no sympathy.",
+            "Welcome to the neon grid framework environment. Execute structural input matrices algorithms down to the millisecond. Maintain stable accuracy index metrics to escape code processing system crashes."
+        ];
+
+        // =====================================================================
+        // CORE ARCHITECTURAL ENGINE STATE MACHINE DEFINITION
+        // =====================================================================
+        class CyberneticTypingEngine {
+            constructor() {
+                // Syntactical Processing Tokens Buffers
+                this.sourceText = "";
+                this.characterNodeArray = []; // Unified chronological char nodes tracker arrays
+                this.currentIndex = 0;
+
+                // Precision Telemetry State Struct Parameters
+                this.timeGenesis = 0;
+                this.isProcessingActive = false;
+                this.totalErrorsCounted = 0;
+                this.historicalWpmStream = [];
+                this.keystrokeLatencyMap = [];
+
+                // DOM Framework Element Tracking Nodes Pointers
+                this.inputNode = document.getElementById('hidden-effector-input');
+                this.viewportContainer = document.getElementById('character-matrix-viewport');
+                this.shieldOverlay = document.getElementById('blur-shield');
+                this.canvasNode = document.getElementById('telemetryGraph');
+                this.canvasCtx = this.canvasNode.getContext('2d');
+
+                // Hardware Event Subsystem Bindings Pipelines
+                this.initializeHardwareListeners();
+            }
+
+            initializeHardwareListeners() {
+                // Interactive Focus Trigger Interceptors Panels Click Maps
+                document.getElementById('matrix-trigger-zone').addEventListener('click', () => {
+                    this.inputNode.focus();
+                    this.shieldOverlay.classList.add('hidden');
+                });
+
+                this.inputNode.addEventListener('blur', () => {
+                    this.shieldOverlay.classList.remove('hidden');
+                });
+
+                // Core Keypress Processing Pipeline Evaluator Interceptor
+                this.inputNode.addEventListener('input', (e) => this.evaluateIncomingDataStream(e));
+                
+                // Track Backspaces & Spatial Index Modifiers Separately
+                this.inputNode.addEventListener('keydown', (e) => {
+                    if (e.key === 'Backspace') {
+                        this.executeIndexRollbackStep();
+                    }
+                });
+
+                // Window Resize Layout Handlers Link
+                window.addEventListener('resize', () => this.resizeGraphViewportCanvas());
+            }
+
+            injectCustomStringMatrix() {
+                let textInput = document.getElementById('injector-raw-text').value.trim();
+                if (!textInput) {
+                    // Fallback to random data configuration selection if empty
+                    textInput = baselineDataMatrix[Math.floor(Math.random() * baselineDataMatrix.length)];
+                }
+                
+                // Sanitize layout parameters: scrub weird double spacing or illegal characters formats
+                this.sourceText = textInput.replace(/\s+/g, ' ');
+                this.reinitializeMetricsState();
+                document.getElementById('injector-raw-text').value = "";
+            }
+
+            reinitializeMetricsState() {
+                this.currentIndex = 0;
+                this.timeGenesis = 0;
+                this.isProcessingActive = false;
+                this.totalErrorsCounted = 0;
+                this.historicalWpmStream = [];
+                this.keystrokeLatencyMap = [];
+                this.inputNode.value = "";
+
+                // Reset HUD Interface Elements
+                document.getElementById('telemetry-wpm').innerHTML = `000<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">WPM</span>`;
+                document.getElementById('telemetry-errors').innerHTML = `000<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">ERR</span>`;
+                document.getElementById('telemetry-accuracy').innerHTML = `100<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">%</span>`;
+
+                this.compileSourceToDOMTokens();
+                this.viewportContainer.style.top = "0px";
+                this.resizeGraphViewportCanvas();
+            }
+
+            compileSourceToDOMTokens() {
+                this.viewportContainer.innerHTML = '';
+                this.characterNodeArray = [];
+
+                // Segment entire string arrays blocks using precise word tokenization maps boundary lines
+                let wordSubstringsArray = this.sourceText.split(' ');
+
+                wordSubstringsArray.forEach((wordStr, wIndex) => {
+                    let wordTokenSpan = document.createElement('span');
+                    wordTokenSpan.className = 'word-token';
+
+                    for (let c = 0; c < wordStr.length; c++) {
+                        let charNode = document.createElement('char-node');
+                        charNode.innerText = wordStr[c];
+                        wordTokenSpan.appendChild(charNode);
+                        this.characterNodeArray.push(charNode);
+                    }
+
+                    // Re-append standard discrete geometric spaces structural break vectors tokens
+                    if (wIndex < wordSubstringsArray.length - 1) {
+                        let spaceNode = document.createElement('char-node');
+                        spaceNode.innerHTML = "&nbsp;"; // Enforce explicit non-breaking visual tracking characters profiles
+                        wordTokenSpan.appendChild(spaceNode);
+                        this.characterNodeArray.push(spaceNode);
+                    }
+
+                    this.viewportContainer.appendChild(wordTokenSpan);
+                });
+
+                // Set initial cursor positions indexes markers track pointers
+                if (this.characterNodeArray.length > 0) {
+                    this.characterNodeArray[0].className = 'current';
+                }
+            }
+
+            evaluateIncomingDataStream(e) {
+                let rawValueString = this.inputNode.value;
+                let calculatedInputLength = rawValueString.length;
+                let targetExpectedLength = this.currentIndex + 1;
+
+                // Ignore event changes if length configurations mismatch basic sequential increments profiles
+                if (calculatedInputLength < targetExpectedLength) return;
+
+                // Initialize high-resolution microsecond timer tracks upon the very first valid keystroke
+                if (!this.isProcessingActive && this.currentIndex === 0) {
+                    this.timeGenesis = performance.now();
+                    this.isProcessingActive = true;
+                    this.launchTelemetryPollThread();
+                }
+
+                let timestampKeystroke = performance.now();
+                let lastCharacterEntered = rawValueString[rawValueString.length - 1];
+                let activeTargetNode = this.characterNodeArray[this.currentIndex];
+
+                if (!activeTargetNode) return;
+
+                // Validate matching states profiles
+                let expectedRawChar = activeTargetNode.innerText;
+                // Standardize non-breaking space structures translations arrays for matching checks code
+                if (activeTargetNode.innerHTML === "&nbsp;") expectedRawChar = " ";
+
+                if (lastCharacterEntered === expectedRawChar) {
+                    activeTargetNode.className = 'correct';
+                } else {
+                    activeTargetNode.className = 'wrong';
+                    this.totalErrorsCounted++;
+                }
+
+                // Increment sequence pointers tracking states layers
+                this.currentIndex++;
+
+                // Clear out highlight state loops and handle layout shifts transitions profiles animations
+                if (this.currentIndex < this.characterNodeArray.length) {
+                    this.characterNodeArray[this.currentIndex].className = 'current';
+                    this.scrollViewportConcentricFocusRows(this.characterNodeArray[this.currentIndex]);
+                } else {
+                    // Terminal end code condition met: cease metric execution calculations logs
+                    this.isProcessingActive = false;
+                    this.calculateRealtimeTelemetryMetrics();
+                }
+            }
+
+            executeIndexRollbackStep() {
+                if (this.currentIndex <= 0) return;
+
+                // Clear tracking states class tags off current elements node blocks definitions
+                if (this.currentIndex < this.characterNodeArray.length) {
+                    this.characterNodeArray[this.currentIndex].className = '';
+                }
+
+                this.currentIndex--;
+                let targetedRollbackNode = this.characterNodeArray[this.currentIndex];
+                targetedRollbackNode.className = 'current';
+                
+                this.scrollViewportConcentricFocusRows(targetedRollbackNode);
+            }
+
+            scrollViewportConcentricFocusRows(currentNodeElement) {
+                // Read current local bounding bounding boxes configurations metrics targets
+                let viewportParent = currentNodeElement.parentElement.parentElement.parentElement;
+                let viewportRect = viewportParent.getBoundingClientRect();
+                let elementRect = currentNodeElement.getBoundingClientRect();
+
+                // Calculate relative baseline height offsets balances
+                let elementRelativeYOffset = elementRect.top - viewportRect.top;
+
+                // If text tracks slip below center baseline grids parameters, shift containers up array indices
+                if (elementRelativeYOffset > 65) {
+                    let currentTopDelta = parseFloat(this.viewportContainer.style.top) || 0;
+                    this.viewportContainer.style.top = `${currentTopDelta - 35}px`; // Shift precisely one row altitude grid unit
+                } else if (elementRelativeYOffset < 15) {
+                    let currentTopDelta = parseFloat(this.viewportContainer.style.top) || 0;
+                    this.viewportContainer.style.top = `${Math.min(0, currentTopDelta + 35)}px`;
+                }
+            }
+
+            calculateRealtimeTelemetryMetrics() {
+                if (!this.isProcessingActive && this.currentIndex === 0) return;
+
+                let timeElapsedSpanMs = performance.now() - this.timeGenesis;
+                let minutesConversionFactor = timeElapsedSpanMs / 1000 / 60;
+
+                if (minutesConversionFactor <= 0) return;
+
+                // Core Typing Mathematics Formulation Arrays Standard Structures
+                // Standard WPM calculations assume a static word multiplier factor length of exactly 5 characters.
+                let grossWpmCalculation = (this.currentIndex / 5) / minutesConversionFactor;
+                
+                // Deduct uncorrected error variables index tracking layers vectors balances
+                let accuracyRatiosIndex = ((this.currentIndex - this.totalErrorsCounted) / this.currentIndex) * 100;
+                if (accuracyRatiosIndex < 0) accuracyRatiosIndex = 0;
+
+                let netWpmCalculation = grossWpmCalculation * (accuracyRatiosIndex / 100);
+
+                // Re-inject calculations cleanly formatted back into standard HUD DOM targets
+                document.getElementById('telemetry-wpm').innerHTML = `${Math.round(netWpmCalculation).toString().padStart(3, '0')}<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">WPM</span>`;
+                document.getElementById('telemetry-errors').innerHTML = `${this.totalErrorsCounted.toString().padStart(3, '0')}<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">ERR</span>`;
+                document.getElementById('telemetry-accuracy').innerHTML = `${Math.round(accuracyRatiosIndex).toString().padStart(3, '0')}<span style="font-size:0.75rem;font-weight:normal;color:var(--text-mute)">%</span>`;
+
+                // Update data arrays streams for timeline visualizations graphs
+                if (this.isProcessingActive) {
+                    this.historicalWpmStream.push(netWpmCalculation);
+                    this.renderDataTimelineGraph();
+                }
+            }
+
+            launchTelemetryPollThread() {
+                if (!this.isProcessingActive) return;
+
+                setTimeout(() => {
+                    this.calculateRealtimeTelemetryMetrics();
+                    this.launchTelemetryPollThread();
+                }, 400); // 400ms high-fidelity diagnostic refresh rate cycle bounds configurations
+            }
+
+            // =====================================================================
+            // CANVAS REAL-TIME TELEMETRY VISUALIZATION PIPELINES
+            // =====================================================================
+            resizeGraphViewportCanvas() {
+                let rectBounds = this.canvasNode.parentElement.getBoundingClientRect();
+                this.canvasNode.width = rectBounds.width;
+                this.canvasNode.height = rectBounds.height;
+                this.renderDataTimelineGraph();
+            }
+
+            renderDataTimelineGraph() {
+                const w = this.canvasNode.width;
+                const h = this.canvasNode.height;
+                const ctx = this.canvasCtx;
+
+                // Flush canvas buffer channel completely
+                ctx.clearRect(0, 0, w, h);
+
+                // Paint static timeline data grid line backdrops trackers
+                ctx.strokeStyle = 'rgba(183, 0, 255, 0.05)';
+                ctx.lineWidth = 1;
+                for (let y = 20; y < h; y += 25) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                }
+
+                if (this.historicalWpmStream.length < 2) {
+                    // Draw a standby baseline line until tracking captures populate metrics pools
+                    ctx.strokeStyle = 'rgba(84, 67, 102, 0.2)';
+                    ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
+                    return;
+                }
+
+                // Plot metrics vectors entries paths configurations transformations scales
+                ctx.strokeStyle = '#00f5d4';
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = 'rgba(0, 245, 212, 0.4)';
+                ctx.shadowBlur = 8;
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+
+                let xStrideStep = w / (this.historicalWpmStream.length - 1);
+                
+                // Auto scaling value bounds calculation algorithms
+                let maximumWpmRecorded = Math.max(...this.historicalWpmStream, 100);
+                let minimumWpmRecorded = Math.min(...this.historicalWpmStream, 0);
+                let rangeValueDelta = (maximumWpmRecorded - minimumWpmRecorded) || 1;
+
+                ctx.beginPath();
+                for (let i = 0; i < this.historicalWpmStream.length; i++) {
+                    let currentVal = this.historicalWpmStream[i];
+                    let plotX = i * xStrideStep;
+                    // Invert plot math since canvas 0,0 anchors top-left boundaries
+                    let plotY = h - 15 - ((currentVal - minimumWpmRecorded) / rangeValueDelta) * (h - 30);
+                    
+                    if (i === 0) ctx.moveTo(plotX, plotY);
+                    else ctx.lineTo(plotX, plotY);
+                }
+                ctx.stroke();
+
+                // Reset shadow buffers states safely to clear pipelines overhead leaks
+                ctx.shadowBlur = 0;
+
+                // Fill gradient area below path lines loops
+                let gradientAreaFill = ctx.createLinearGradient(0, 0, 0, h);
+                gradientAreaFill.addColorStop(0, 'rgba(0, 245, 212, 0.12)');
+                gradientAreaFill.addColorStop(1, 'rgba(0, 245, 212, 0.0)');
+                ctx.fillStyle = gradientAreaFill;
+                
+                ctx.lineTo((this.historicalWpmStream.length - 1) * xStrideStep, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        // Initialize Engine Matrix State Thread Globally upon compile
+        let systemEngineState;
+        window.addEventListener('load', () => {
+            systemEngineState = new CyberneticTypingEngine();
+            // Load immediate random text matrix layout properties strings structures configurations
+            systemEngineState.sourceText = baselineDataMatrix[0];
+            systemEngineState.reinitializeMetricsState();
+        });
+    </script>
+</body>
+</html>
